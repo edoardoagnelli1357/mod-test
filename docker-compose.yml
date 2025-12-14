@@ -1,0 +1,37 @@
+version: "3.9"
+
+services:
+  waf:
+    image: owasp/modsecurity-crs:nginx
+    container_name: waf
+    ports:
+      - "8080:80"
+    volumes:
+      # فقط custom rules از host mount می‌شوند
+      - ./docker/modsecurity/rules:/etc/modsecurity.d/custom-rules
+      # پروژه Laravel
+      - ./laravel-project:/var/www/html
+      # Mount our includes so the entrypoint will envsubst them into /etc/nginx/includes
+      - ./docker/nginx/includes/proxy_backend.conf:/etc/nginx/templates/includes/proxy_backend.conf.template:ro
+      # Mount our nginx site template into the image templates directory so the entrypoint
+      # will envsubst it into /etc/nginx/conf.d at container start (read-only mount).
+      - ./docker/nginx/default.conf:/etc/nginx/templates/conf.d/99-local.conf.template:ro
+    depends_on:
+      - app
+    networks:
+      - laravel-net
+
+  app:
+    image: php:8.3-cli
+    container_name: laravel
+    working_dir: /var/www/html
+    volumes:
+      - ./laravel-project:/var/www/html
+    ports:
+      - "8000:8000"
+    command: php artisan serve --host=0.0.0.0 --port=8000
+    networks:
+      - laravel-net
+networks:
+  laravel-net:
+    driver: bridge
